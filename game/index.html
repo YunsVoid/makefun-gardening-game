@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdant Vale — a gardening game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #2e4a2f;
+    color: #2b2118;
+    display: flex;
+    justify-content: center;
+  }
+  #app { width: 1280px; height: 720px; background: #f7efdd; display: flex; flex-direction: column; }
+  header {
+    display: flex; align-items: center; gap: 8px;
+    background: #4c9a3f; color: #fff; padding: 8px 10px;
+  }
+  header h1 { font-size: 20px; letter-spacing: 0.5px; white-space: nowrap; }
+  #season-label { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #season-calendar { display: flex; gap: 3px; }
+  .calendar-day {
+    width: 22px; height: 22px; line-height: 22px; text-align: center;
+    background: rgba(255,255,255,0.25); border-radius: 5px; font-size: 12px; font-weight: 700;
+  }
+  .calendar-day.calendar-today { background: #ffd54f; color: #5d3a20; }
+  .calendar-day.calendar-past { opacity: 0.55; }
+  #season-dots { display: flex; gap: 4px; font-size: 15px; }
+  .season-dot { opacity: 0.45; }
+  .season-dot.season-now { opacity: 1; outline: 2px solid #ffd54f; border-radius: 6px; }
+  .header-stat { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #goal-label { font-size: 13px; font-weight: 600; }
+  header button {
+    background: #fff; color: #2e7d32; border: none; border-radius: 6px;
+    padding: 5px 9px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  #day-progress-track { height: 6px; background: #d9c9a8; }
+  #day-progress { height: 100%; width: 0%; background: #ffb300; transition: width 0.3s linear; }
+  #main-row { display: flex; flex: 1; min-height: 0; }
+  #stage { position: relative; width: 860px; height: 600px; }
+  #garden-canvas { display: block; width: 860px; height: 600px; cursor: pointer; }
+  aside {
+    width: 417px; padding: 10px 12px; overflow-y: auto;
+    background: #fff8e7; border-left: 3px solid #d9c9a8;
+  }
+  aside h2 { font-size: 15px; margin: 8px 0 6px; color: #5d3a20; }
+  aside h2:first-child { margin-top: 0; }
+  #tool-list { display: flex; gap: 6px; }
+  .tool-button {
+    flex: 1; border: 2px solid #cbb98f; background: #fff; border-radius: 8px;
+    padding: 6px 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .tool-button.selected { border-color: #4c9a3f; background: #e8f5d9; }
+  .tool-icon { font-size: 22px; }
+  .tool-name { font-size: 11px; font-weight: 700; }
+  .tool-key { font-size: 10px; color: #8d7b5f; }
+  .seed-row { display: flex; gap: 6px; margin-bottom: 5px; }
+  .seed-pick {
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    border: 2px solid #cbb98f; background: #fff; border-radius: 8px; padding: 5px 8px; cursor: pointer;
+  }
+  .seed-row.selected .seed-pick { border-color: #4c9a3f; background: #e8f5d9; }
+  .seed-emoji { font-size: 20px; }
+  .seed-name { font-weight: 700; font-size: 13px; }
+  .seed-count { margin-left: auto; font-weight: 800; background: #ffe082; border-radius: 10px; padding: 1px 8px; }
+  .buy-button {
+    border: none; background: #ffb300; border-radius: 8px; padding: 5px 10px;
+    font-weight: 800; font-size: 12px; cursor: pointer;
+  }
+  .harvest-row {
+    display: flex; justify-content: space-between; font-size: 14px;
+    padding: 3px 4px; border-bottom: 1px dashed #e0d3b3;
+  }
+  #harvest-total { font-size: 13px; font-weight: 700; margin-top: 4px; }
+  .hint { font-size: 12px; color: #7a6a52; line-height: 1.5; margin-top: 6px; }
+  #message-bar {
+    background: #5d3a20; color: #ffeecf; padding: 8px 14px; font-size: 14px; min-height: 36px;
+  }
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(43, 33, 24, 0.55); z-index: 5;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    background: #fff8e7; border-radius: 14px; padding: 26px 30px; max-width: 560px;
+    text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+  }
+  .panel h2 { font-size: 30px; color: #2e7d32; margin-bottom: 8px; }
+  .panel p { font-size: 15px; line-height: 1.6; margin-bottom: 10px; }
+  .panel button {
+    background: #4c9a3f; color: #fff; border: none; border-radius: 8px;
+    padding: 10px 22px; font-size: 16px; font-weight: 800; cursor: pointer; margin-top: 6px;
+  }
+  .panel .keys { text-align: left; font-size: 14px; line-height: 1.9; }
+  #selftest {
+    display: none; position: absolute; left: 8px; bottom: 8px; z-index: 9;
+    background: rgba(0,0,0,0.75); color: #b9f6ca; font: 12px monospace;
+    padding: 8px; border-radius: 6px; white-space: pre;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🌿 Verdant Vale</h1>
+    <span id="season-label">🌸 Spring · Day 1 of 7</span>
+    <span id="season-calendar" aria-label="season calendar"></span>
+    <span id="season-dots" aria-label="seasons"></span>
+    <span class="header-stat" id="day-label">Day 1</span>
+    <span class="header-stat" id="coins-label">🪙 40</span>
+    <span class="header-stat" id="weather-label">☀️ sunny</span>
+    <span id="goal-label">Today's goal: harvest 6 (0/6)</span>
+    <button type="button" id="end-day-button">🌙 End Day</button>
+    <button type="button" id="help-button">❓ Help</button>
+    <button type="button" id="sound-button">🔊 Sound</button>
+    <button type="button" id="restart-button">↺ Restart</button>
+  </header>
+  <div id="day-progress-track"><div id="day-progress"></div></div>
+  <div id="main-row">
+    <div id="stage">
+      <canvas id="garden-canvas" width="860" height="600"></canvas>
+      <div class="overlay" id="title-overlay">
+        <div class="panel">
+          <h2>🌿 Verdant Vale</h2>
+          <p>A little garden of your own. Plant seeds, water them, watch them grow,
+          and harvest them for coins — one season at a time.</p>
+          <p>🌱 Plant &nbsp; 💧 Water &nbsp; ✋ Harvest &nbsp; 🪏 Clear<br>
+          Buy more seeds with the coins you earn. Finish the daily goal for a bonus!</p>
+          <button type="button" id="start-button">Start gardening</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="help-overlay">
+        <div class="panel">
+          <h2>How to play</h2>
+          <p class="keys">
+            <strong>1 / 2 / 3 / 4</strong> — pick Seeds, Watering Can, Harvest Hand, Shovel<br>
+            <strong>Click a bed</strong> — use the selected tool on it<br>
+            <strong>Space</strong> — end the day &nbsp; <strong>P</strong> — pause &nbsp; <strong>M</strong> — mute<br>
+            Crops only grow while their soil is wet — keep watering!<br>
+            Rainy days water everything for free. Ripe crops sparkle. ✨
+          </p>
+          <button type="button" id="help-close">Back to the garden</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="summary-overlay">
+        <div class="panel">
+          <h2 id="summary-title">Day 1 complete</h2>
+          <p id="summary-body"></p>
+          <button type="button" id="summary-close">Start the next day</button>
+        </div>
+      </div>
+      <div id="selftest"></div>
+    </div>
+    <aside>
+      <h2>🧰 Tools</h2>
+      <div id="tool-list"></div>
+      <h2>🌱 Seed shop &amp; inventory</h2>
+      <div id="seed-list"></div>
+      <p class="hint">Click a seed to plant it, or Buy to stock up. Seeds are planted with the Seeds tool.</p>
+      <h2>🧺 Harvest basket</h2>
+      <div id="harvest-list"></div>
+      <p id="harvest-total">Total harvests: 0</p>
+      <p class="hint">Ripe crops sparkle in their beds — harvest them with the ✋ tool.
+      Selling is automatic: every harvest pays coins at once.</p>
+    </aside>
+  </div>
+  <div id="message-bar">Welcome to Verdant Vale!</div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
